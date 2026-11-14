@@ -131,13 +131,13 @@ const DEFAULT_IMAGE =
  */
 const CATEGORY_IMAGES: Record<ServiceCategory, string> = {
   escort_guidance:
-    'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?w=800&auto=format&fit=crop&q=80',
+    'https://wesal-app.alwaysdata.net/images/haram5.jpg',
   elderly_assistance:
     'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?w=800&auto=format&fit=crop&q=80',
   translation:
-    'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?w=800&auto=format&fit=crop&q=80',
+   'https://wesal-app.alwaysdata.net/images/haram2.jpg',
   mobility_support:
-    'https://images.unsplash.com/photo-1519817650390-64a93db51149?w=800&auto=format&fit=crop&q=80',
+    'https://wesal-app.alwaysdata.net/images/haram4.jpg',
   support_care:
     'https://images.unsplash.com/photo-1565552645632-d725f8bfc19a?w=800&auto=format&fit=crop&q=80',
 };
