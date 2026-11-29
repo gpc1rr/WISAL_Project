@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { SPOKEN_LANGUAGES } from '@/utils/constants';
+import type { Gender } from '@/types';
 import { User, Phone, Lock, Globe, Sparkles, CheckCircle2 } from 'lucide-react';
 
 export const BeneficiaryRegisterPage: React.FC = () => {
@@ -21,12 +22,17 @@ export const BeneficiaryRegisterPage: React.FC = () => {
   const [age, setAge] = useState<number | ''>(35);
   const [nationality, setNationality] = useState('سعودي');
   const [preferredLanguage, setPreferredLanguage] = useState('العربية');
+  const [gender, setGender] = useState<Gender | ''>('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !phone.trim()) {
       toastError('يرجى ملء كافة الحقول الأساسية المطلوبة');
+      return;
+    }
+    if (!gender) {
+      toastError('يرجى اختيار الجنس');
       return;
     }
 
@@ -39,6 +45,7 @@ export const BeneficiaryRegisterPage: React.FC = () => {
         age: age ? Number(age) : undefined,
         nationality,
         preferredLanguage,
+        gender,
       });
 
       success(`أهلاً بك يا ${user.fullName} في منصة وصال!`, 'تم إنشاء حسابك بنجاح');
@@ -96,6 +103,17 @@ export const BeneficiaryRegisterPage: React.FC = () => {
               placeholder="••••••••"
               rightIcon={<Lock className="w-4 h-4 text-emerald-700" />}
             />
+
+            <Select
+              label="الجنس"
+              required
+              value={gender}
+              onChange={e => setGender(e.target.value as Gender | '')}
+            >
+              <option value="">اختر الجنس</option>
+              <option value="male">ذكر</option>
+              <option value="female">أنثى</option>
+            </Select>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input

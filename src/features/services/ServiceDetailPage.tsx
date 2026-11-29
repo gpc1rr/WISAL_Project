@@ -13,6 +13,7 @@ import { BookingModal } from '@/features/bookings/BookingModal';
 import { CATEGORIES } from '@/utils/constants';
 import { formatCurrency, formatDateArabic } from '@/utils/formatters';
 import { useToast } from '@/hooks/useToast';
+import { avatarFor } from '@/utils/avatar';
 import { 
   ArrowRight, Heart, MapPin, Clock, ShieldCheck, 
   CheckCircle2, User as UserIcon, Calendar, Star, Languages, Award
@@ -61,9 +62,7 @@ export const ServiceDetailPage: React.FC = () => {
                 rating: found.providerRating || 0,
                 reviewsCount: 0,
                 isVerified: !!found.providerVerified,
-                avatar:
-                  found.providerAvatar ||
-                  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+                avatar: avatarFor(found.providerAvatar, found.providerGender),
               }
             : null);
         setProvider(p);

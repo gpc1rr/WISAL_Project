@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { SPOKEN_LANGUAGES } from '@/utils/constants';
+import type { Gender } from '@/types';
 import { Award, Phone, Lock, Briefcase, User, Sparkles } from 'lucide-react';
 
 export const ProviderRegisterPage: React.FC = () => {
@@ -23,6 +24,7 @@ export const ProviderRegisterPage: React.FC = () => {
   const [experienceYears, setExperienceYears] = useState<number>(4);
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(['العربية', 'الإنجليزية']);
   const [bio, setBio] = useState('');
+  const [gender, setGender] = useState<Gender | ''>('');
   const [isLoading, setIsLoading] = useState(false);
 
   const toggleLanguage = (lang: string) => {
@@ -41,6 +43,10 @@ export const ProviderRegisterPage: React.FC = () => {
       toastError('يرجى استكمال الحقول المطلوبة');
       return;
     }
+    if (!gender) {
+      toastError('يرجى اختيار الجنس');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -53,6 +59,7 @@ export const ProviderRegisterPage: React.FC = () => {
         experienceYears: Number(experienceYears) || 1,
         languages: selectedLanguages,
         bio: bio.trim(),
+        gender,
       });
 
       success(`مرحباً بك يا ${res.user.fullName} كـ مقدم خدمة معتمد!`, 'تم إنشاء حسابك ونقلك للوحة التحكم');
@@ -111,6 +118,17 @@ export const ProviderRegisterPage: React.FC = () => {
                 rightIcon={<Lock className="w-4 h-4 text-emerald-700" />}
               />
             </div>
+
+            <Select
+              label="الجنس"
+              required
+              value={gender}
+              onChange={e => setGender(e.target.value as Gender | '')}
+            >
+              <option value="">اختر الجنس</option>
+              <option value="male">ذكر</option>
+              <option value="female">أنثى</option>
+            </Select>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input

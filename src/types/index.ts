@@ -1,5 +1,7 @@
 export type UserRole = 'beneficiary' | 'provider';
 
+export type Gender = 'male' | 'female' | 'unspecified';
+
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
 
 export type ServiceCategory = 
@@ -18,6 +20,7 @@ export interface User {
   age?: number;
   nationality?: string;
   preferredLanguage?: string;
+  gender?: Gender;
   createdAt: string;
   avatar?: string;
 }
@@ -36,6 +39,7 @@ export interface ProviderProfile {
   reviewsCount: number;
   isVerified: boolean;
   avatar: string;
+  gender?: Gender;
 }
 
 export interface Service {
@@ -44,6 +48,7 @@ export interface Service {
   providerName: string;
   providerRating: number;
   providerAvatar?: string;
+  providerGender?: Gender;
   // تفاصيل مقدم الخدمة (تجي من الخادم مع الخدمة)
   providerBio?: string;
   providerVerified?: boolean;

@@ -1,5 +1,6 @@
 
 import type { Service, ServiceCategory } from '@/types';
+import { avatarFor } from '@/utils/avatar';
 
 /**
  * Data returned by GET /api/services.
@@ -31,6 +32,7 @@ export interface ApiService {
   meetingPoints?: string[];
   createdAt?: string;
   providerAvatar?: string;
+  providerGender?: string;
   providerBio?: string;
   providerVerified?: boolean;
   providerRating?: number;
@@ -166,7 +168,9 @@ export function mapApiService(api: ApiService): Service {
     providerName: api.providerName,
 
     providerRating: Number(api.providerRating ?? 0),
-    providerAvatar: text(api.providerAvatar) || undefined,
+    providerAvatar: avatarFor(text(api.providerAvatar), api.providerGender),
+    providerGender:
+      api.providerGender === 'male' || api.providerGender === 'female' ? api.providerGender : 'unspecified',
     providerBio: text(api.providerBio) || undefined,
     providerVerified: Boolean(api.providerVerified),
     providerExperienceYears:

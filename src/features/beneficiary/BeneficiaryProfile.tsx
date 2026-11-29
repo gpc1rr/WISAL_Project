@@ -7,6 +7,8 @@ import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/hooks/useToast';
 import { SPOKEN_LANGUAGES } from '@/utils/constants';
+import { avatarFor } from '@/utils/avatar';
+import type { Gender } from '@/types';
 import { User, Phone, CheckCircle2, Save } from 'lucide-react';
 
 export const BeneficiaryProfile: React.FC = () => {
@@ -18,6 +20,7 @@ export const BeneficiaryProfile: React.FC = () => {
   const [age, setAge] = useState<number | ''>(user?.age || 40);
   const [nationality, setNationality] = useState(user?.nationality || 'سعودي');
   const [preferredLanguage, setPreferredLanguage] = useState(user?.preferredLanguage || 'العربية');
+  const [gender, setGender] = useState<Gender>(user?.gender || 'unspecified');
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,6 +38,7 @@ export const BeneficiaryProfile: React.FC = () => {
         age: age ? Number(age) : undefined,
         nationality,
         preferredLanguage,
+        gender,
       });
       success('تم تحديث الملف الشخصي بنجاح!');
     } catch (err: any) {
@@ -56,7 +60,7 @@ export const BeneficiaryProfile: React.FC = () => {
             {/* User Avatar & Header */}
             <div className="flex items-center gap-4 pb-6 border-b border-[#F0F3F2]">
               <img
-                src={user?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                src={avatarFor(user?.avatar, gender)}
                 alt={user?.fullName}
                 className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-100 shadow-sm"
               />
@@ -85,6 +89,16 @@ export const BeneficiaryProfile: React.FC = () => {
               onChange={e => setPhone(e.target.value)}
               rightIcon={<Phone className="w-4 h-4 text-emerald-700" />}
             />
+
+            <Select
+              label="الجنس"
+              value={gender}
+              onChange={e => setGender(e.target.value as Gender)}
+            >
+              <option value="unspecified" disabled>اختر الجنس</option>
+              <option value="male">ذكر</option>
+              <option value="female">أنثى</option>
+            </Select>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input

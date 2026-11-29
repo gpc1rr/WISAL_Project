@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { User, ProviderProfile, UserRole } from '@/types';
+import { User, ProviderProfile, UserRole, Gender } from '@/types';
 import { authRepository } from '@/data/repositories/authRepository';
 import { storage } from '@/data/mocks/storage';
 import { realAuthRepository } from '@/data/repositories/realAuthRepository';
@@ -37,6 +37,7 @@ interface AuthContextType {
     age?: number;
     nationality?: string;
     preferredLanguage?: string;
+    gender?: Gender;
     password: string;
   }) => Promise<User>;
   registerProvider: (data: {
@@ -47,6 +48,7 @@ interface AuthContextType {
     experienceYears: number;
     languages: string[];
     bio?: string;
+    gender?: Gender;
     password: string;
   }) => Promise<{ user: User; provider: ProviderProfile }>;
   updateUserProfile: (data: Partial<User>) => Promise<User>;
@@ -120,6 +122,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     age?: number;
     nationality?: string;
     preferredLanguage?: string;
+    gender?: Gender;
     password: string;
   }): Promise<User> => {
     setIsLoading(true);
@@ -146,6 +149,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     experienceYears: number;
     languages: string[];
     bio?: string;
+    gender?: Gender;
     password: string;
   }): Promise<{ user: User; provider: ProviderProfile }> => {
     setIsLoading(true);
@@ -174,6 +178,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         age: data.age ?? user.age,
         nationality: data.nationality ?? user.nationality,
         preferredLanguage: data.preferredLanguage ?? user.preferredLanguage,
+        gender: data.gender ?? user.gender,
       });
       const updated = { ...user, ...session.user, ...data, id: String(session.user.id) };
       setUser(updated);
@@ -198,6 +203,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         languages: merged.languages,
         bio: merged.bio,
         nationality: user?.nationality,
+        gender: merged.gender ?? user?.gender,
       });
       if (session.user) setUser(prev => ({ ...(prev as User), ...session.user, id: String(session.user.id) }));
       const updated = { ...(mapProvider(session.provider) || {}), ...merged } as ProviderProfile;

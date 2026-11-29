@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { avatarFor } from '@/utils/avatar';
 import { 
   LayoutDashboard, CalendarCheck, Heart, Star, 
   User as UserIcon, Briefcase, PlusCircle, LogOut,
@@ -100,7 +101,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 src={
                   role === 'provider' && providerProfile?.avatar
                     ? providerProfile.avatar
-                    : user?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'
+                    : avatarFor(user?.avatar, user?.gender)
                 }
                 alt={user?.fullName || 'User'}
                 className="w-12 h-12 rounded-xl object-cover border border-emerald-200"

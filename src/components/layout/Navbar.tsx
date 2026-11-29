@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { avatarFor } from '@/utils/avatar';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { 
@@ -121,7 +122,7 @@ export const Navbar: React.FC = () => {
                   className="flex items-center gap-2.5 p-1.5 pr-3 rounded-xl border border-[#D0DBD5] hover:border-emerald-600/40 bg-white transition-all shadow-xs focus:outline-none"
                 >
                   <img
-                    src={user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                    src={avatarFor(user.avatar, user.gender)}
                     alt={user.fullName}
                     className="w-8 h-8 rounded-lg object-cover border border-emerald-100"
                   />
@@ -225,7 +226,7 @@ export const Navbar: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center gap-3 p-2 bg-emerald-50/70 rounded-xl">
                   <img
-                    src={user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'}
+                    src={avatarFor(user.avatar, user.gender)}
                     alt={user.fullName}
                     className="w-9 h-9 rounded-full object-cover"
                   />

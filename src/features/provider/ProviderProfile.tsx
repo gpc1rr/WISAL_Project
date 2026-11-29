@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/hooks/useToast';
 import { SPOKEN_LANGUAGES } from '@/utils/constants';
+import { avatarFor } from '@/utils/avatar';
+import type { Gender } from '@/types';
 import { Award, Phone, Save, ShieldCheck, User } from 'lucide-react';
 
 export const ProviderProfilePage: React.FC = () => {
-  const { providerProfile, updateProviderProfile } = useAuth();
+  const { user, providerProfile, updateProviderProfile } = useAuth();
   const { success, error: toastError } = useToast();
 
   const [fullName, setFullName] = useState(providerProfile?.fullName || '');
@@ -21,6 +23,7 @@ export const ProviderProfilePage: React.FC = () => {
   const [experienceYears, setExperienceYears] = useState<number>(providerProfile?.experienceYears || 5);
   const [languages, setLanguages] = useState<string[]>(providerProfile?.languages || ['العربية', 'الإنجليزية']);
   const [bio, setBio] = useState(providerProfile?.bio || '');
+  const [gender, setGender] = useState<Gender>(providerProfile?.gender || user?.gender || 'unspecified');
   const [isSaving, setIsSaving] = useState(false);
 
   const toggleLanguage = (lang: string) => {
@@ -50,6 +53,7 @@ export const ProviderProfilePage: React.FC = () => {
         experienceYears: Number(experienceYears) || 1,
         languages,
         bio: bio.trim(),
+        gender,
       });
       success('تم تحديث الملف المهني بنجاح!');
     } catch (err: any) {
@@ -71,7 +75,7 @@ export const ProviderProfilePage: React.FC = () => {
             {/* Header info */}
             <div className="flex items-center gap-4 pb-6 border-b border-[#F0F3F2]">
               <img
-                src={providerProfile?.avatar || 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150'}
+                src={avatarFor(providerProfile?.avatar, gender)}
                 alt={providerProfile?.fullName}
                 className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-100 shadow-sm"
               />
@@ -97,6 +101,16 @@ export const ProviderProfilePage: React.FC = () => {
               onChange={e => setFullName(e.target.value)}
               rightIcon={<User className="w-4 h-4 text-emerald-700" />}
             />
+
+            <Select
+              label="الجنس"
+              value={gender}
+              onChange={e => setGender(e.target.value as Gender)}
+            >
+              <option value="unspecified" disabled>اختر الجنس</option>
+              <option value="male">ذكر</option>
+              <option value="female">أنثى</option>
+            </Select>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
