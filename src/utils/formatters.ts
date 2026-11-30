@@ -1,11 +1,14 @@
+import { dateLocale, getLang } from '@/i18n/language';
+
 export function formatCurrency(amount: number): string {
+  if (getLang() === 'en') return `${amount.toLocaleString('en-US')} SAR`;
   return `${amount.toLocaleString('ar-SA')} ر.س`;
 }
 
 export function formatDateArabic(dateStr: string): string {
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('ar-SA', {
+    return d.toLocaleDateString(dateLocale(), {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -19,7 +22,7 @@ export function formatDateArabic(dateStr: string): string {
 export function formatShortDate(dateStr: string): string {
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('ar-SA', {
+    return d.toLocaleDateString(dateLocale(), {
       year: 'numeric',
       month: 'numeric',
       day: 'numeric',

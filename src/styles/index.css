@@ -16,6 +16,11 @@
     direction: rtl;
   }
 
+  /* لغة العرض الإنجليزية: الصفحة من اليسار لليمين */
+  html[dir='ltr'] {
+    direction: ltr;
+  }
+
   body {
     background-color: #F8F6F0;
     color: #172B26;
@@ -87,4 +92,16 @@
   background: linear-gradient(135deg, #DFB96C 0%, #C9A45C 50%, #9F7932 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+/* ===== تعديلات عرض الصفحة بالإنجليزي (من اليسار لليمين) ===== */
+html[dir='ltr'] .text-right {
+  text-align: left;
+}
+
+html[dir='ltr'] .lucide-arrow-left,
+html[dir='ltr'] .lucide-arrow-right,
+html[dir='ltr'] .lucide-chevron-left,
+html[dir='ltr'] .lucide-chevron-right {
+  transform: scaleX(-1);
 }

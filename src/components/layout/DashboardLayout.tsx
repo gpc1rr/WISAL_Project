@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { avatarFor } from '@/utils/avatar';
+import { LanguageToggle } from '@/i18n/LanguageToggle';
 import { 
   LayoutDashboard, CalendarCheck, Heart, Star, 
   User as UserIcon, Briefcase, PlusCircle, LogOut,
@@ -175,7 +176,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               </div>
             </div>
 
-            {action && <div className="shrink-0">{action}</div>}
+            <div className="flex items-center gap-2 shrink-0">
+              <LanguageToggle />
+              {action}
+            </div>
           </div>
 
           {/* Children Content */}

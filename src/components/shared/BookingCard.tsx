@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { StatusBadge } from './StatusBadge';
 import { formatDateArabic, formatCurrency } from '@/utils/formatters';
 import { Calendar, Clock, MapPin, Phone, User as UserIcon, Star, Check, X, ShieldAlert, MessageCircle } from 'lucide-react';
+import { dateLocale } from '@/i18n/language';
 
 export interface BookingCardProps {
   booking: Booking;
@@ -35,7 +36,7 @@ export const BookingCard: React.FC<BookingCardProps> = ({
               {booking.bookingNumber}
             </span>
             <span className="text-xs text-charcoal-400">
-              تم الطلب: {new Date(booking.createdAt).toLocaleDateString('ar-SA')}
+              تم الطلب: {new Date(booking.createdAt).toLocaleDateString(dateLocale())}
             </span>
           </div>
 

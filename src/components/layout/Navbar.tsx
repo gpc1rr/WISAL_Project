@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { avatarFor } from '@/utils/avatar';
+import { LanguageToggle } from '@/i18n/LanguageToggle';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { 
@@ -115,6 +116,7 @@ export const Navbar: React.FC = () => {
 
           {/* User Controls / Auth CTA */}
           <div className="hidden md:flex items-center gap-3">
+            <LanguageToggle />
             {isAuthenticated && user ? (
               <div className="relative">
                 <button
@@ -194,6 +196,7 @@ export const Navbar: React.FC = () => {
 
           {/* Mobile Hamburger Button */}
           <div className="flex md:hidden items-center gap-2">
+            <LanguageToggle />
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-xl border border-stone-200 text-charcoal-700 hover:bg-stone-50"
