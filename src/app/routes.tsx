@@ -32,6 +32,13 @@ import { ProviderServices } from '@/features/provider/ProviderServices';
 import { ProviderBookings } from '@/features/provider/ProviderBookings';
 import { ProviderProfilePage } from '@/features/provider/ProviderProfile';
 
+// الإشعارات وحماية الصفحات
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
+import { RequireRole } from '@/components/layout/RequireRole';
+
+const asBeneficiary = (page: React.ReactNode) => <RequireRole role="beneficiary">{page}</RequireRole>;
+const asProvider = (page: React.ReactNode) => <RequireRole role="provider">{page}</RequireRole>;
+
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
@@ -53,17 +60,19 @@ export const AppRoutes: React.FC = () => {
       <Route path="/register/provider" element={<ProviderRegisterPage />} />
 
       {/* Beneficiary Portal */}
-      <Route path="/beneficiary/dashboard" element={<BeneficiaryDashboard />} />
-      <Route path="/beneficiary/bookings" element={<BeneficiaryBookings />} />
-      <Route path="/beneficiary/favorites" element={<BeneficiaryFavorites />} />
-      <Route path="/beneficiary/ratings" element={<BeneficiaryRatings />} />
-      <Route path="/beneficiary/profile" element={<BeneficiaryProfile />} />
+      <Route path="/beneficiary/dashboard" element={asBeneficiary(<BeneficiaryDashboard />)} />
+      <Route path="/beneficiary/bookings" element={asBeneficiary(<BeneficiaryBookings />)} />
+      <Route path="/beneficiary/favorites" element={asBeneficiary(<BeneficiaryFavorites />)} />
+      <Route path="/beneficiary/ratings" element={asBeneficiary(<BeneficiaryRatings />)} />
+      <Route path="/beneficiary/notifications" element={asBeneficiary(<NotificationsPage role="beneficiary" />)} />
+      <Route path="/beneficiary/profile" element={asBeneficiary(<BeneficiaryProfile />)} />
 
       {/* Provider Portal */}
-      <Route path="/provider/dashboard" element={<ProviderDashboard />} />
-      <Route path="/provider/services" element={<ProviderServices />} />
-      <Route path="/provider/bookings" element={<ProviderBookings />} />
-      <Route path="/provider/profile" element={<ProviderProfilePage />} />
+      <Route path="/provider/dashboard" element={asProvider(<ProviderDashboard />)} />
+      <Route path="/provider/services" element={asProvider(<ProviderServices />)} />
+      <Route path="/provider/bookings" element={asProvider(<ProviderBookings />)} />
+      <Route path="/provider/notifications" element={asProvider(<NotificationsPage role="provider" />)} />
+      <Route path="/provider/profile" element={asProvider(<ProviderProfilePage />)} />
 
       {/* 404 Catch-All */}
       <Route path="*" element={<NotFoundPage />} />

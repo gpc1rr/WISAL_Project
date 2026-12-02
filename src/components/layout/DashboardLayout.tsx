@@ -3,10 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { avatarFor } from '@/utils/avatar';
 import { LanguageToggle } from '@/i18n/LanguageToggle';
+import { NotificationBell } from '@/components/layout/NotificationBell';
+import { useNotifications } from '@/hooks/useNotifications';
 import { 
   LayoutDashboard, CalendarCheck, Heart, Star, 
   User as UserIcon, Briefcase, PlusCircle, LogOut,
-  ChevronRight, RefreshCw, ShieldAlert, CheckCircle, Menu, X, ArrowRight
+  ChevronRight, RefreshCw, ShieldAlert, CheckCircle, Menu, X, ArrowRight,
+  Bell, Headphones, HelpCircle
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -33,20 +36,26 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { unreadCount } = useNotifications();
 
   const beneficiaryLinks = [
     { name: 'نظرة عامة', path: '/beneficiary/dashboard', icon: LayoutDashboard },
     { name: 'حجوزاتي', path: '/beneficiary/bookings', icon: CalendarCheck },
     { name: 'المفضلة', path: '/beneficiary/favorites', icon: Heart },
     { name: 'تقييماتي', path: '/beneficiary/ratings', icon: Star },
+    { name: 'الإشعارات', path: '/beneficiary/notifications', icon: Bell },
     { name: 'الملف الشخصي', path: '/beneficiary/profile', icon: UserIcon },
+    { name: 'تواصل معنا', path: '/contact', icon: Headphones },
   ];
 
   const providerLinks = [
-    { name: 'لوحة التحكم', path: '/provider/dashboard', icon: LayoutDashboard },
-    { name: 'خدماتي المنشورة', path: '/provider/services', icon: Briefcase },
-    { name: 'إدارة الحجوزات', path: '/provider/bookings', icon: CalendarCheck },
+    { name: 'لوحتي', path: '/provider/dashboard', icon: LayoutDashboard },
+    { name: 'خدماتي', path: '/provider/services', icon: Briefcase },
+    { name: 'الطلبات الواردة', path: '/provider/bookings', icon: CalendarCheck },
+    { name: 'الإشعارات', path: '/provider/notifications', icon: Bell },
     { name: 'الملف المهني', path: '/provider/profile', icon: UserIcon },
+    { name: 'الدعم الفني', path: '/contact', icon: Headphones },
+    { name: 'الأسئلة الشائعة', path: '/faq', icon: HelpCircle },
   ];
 
   const links = role === 'provider' ? providerLinks : beneficiaryLinks;
@@ -57,7 +66,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F6F0] flex flex-col">
+    <div className="min-h-screen bg-[#F8F6F0] flex flex-col overflow-x-hidden">
       {/* Top Demo Bar */}
       <div className="bg-[#073D2D] text-white text-xs py-2 px-4 border-b border-gold-500/30 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -132,7 +141,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                     }`}
                   >
                     <Icon className={`w-4 h-4 ${isActive ? 'text-gold-300' : 'text-charcoal-500'}`} />
-                    <span>{link.name}</span>
+                    <span className="flex-1">{link.name}</span>
+                    {link.icon === Bell && unreadCount > 0 && (
+                      <span data-no-translate className="min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[11px] font-bold leading-5 text-center">
+                        {unreadCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -170,13 +184,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-charcoal-900">{title}</h1>
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-2xl font-bold text-charcoal-900 break-words">{title}</h1>
                 {subtitle && <p className="text-xs sm:text-sm text-charcoal-500 mt-1">{subtitle}</p>}
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <NotificationBell />
               <LanguageToggle />
               {action}
             </div>
@@ -194,7 +209,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="fixed inset-y-0 right-0 max-w-xs w-full bg-white p-6 shadow-2xl flex flex-col justify-between z-10 animate-slide-up">
+          <div className="fixed inset-y-0 right-0 max-w-xs w-full bg-white p-6 shadow-2xl flex flex-col justify-between z-10 animate-slide-up overflow-y-auto">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[#F0F3F2]">
                 <span className="font-bold text-base text-charcoal-900">قائمة لوحة التحكم</span>
@@ -223,7 +238,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                         }`}
                       >
                         <Icon className="w-4 h-4" />
-                        <span>{link.name}</span>
+                        <span className="flex-1">{link.name}</span>
+                        {link.icon === Bell && unreadCount > 0 && (
+                          <span data-no-translate className="min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[11px] font-bold leading-5 text-center">
+                            {unreadCount}
+                          </span>
+                        )}
                       </Link>
                     );
                   })}

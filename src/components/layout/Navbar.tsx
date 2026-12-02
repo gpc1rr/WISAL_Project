@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { avatarFor } from '@/utils/avatar';
 import { LanguageToggle } from '@/i18n/LanguageToggle';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { 
@@ -20,13 +21,29 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const navLinks = [
+  // القائمة تتغير حسب نوع الحساب (مثل التطبيق)
+  const guestLinks = [
     { name: 'الرئيسية', path: '/' },
     { name: 'استعراض الخدمات', path: '/services' },
     { name: 'كيف تعمل المنصة', path: '/how-it-works' },
     { name: 'عن وصال', path: '/about' },
     { name: 'تواصل معنا', path: '/contact' },
   ];
+  const beneficiaryLinks = [
+    { name: 'الرئيسية', path: '/' },
+    { name: 'الخدمات', path: '/services' },
+    { name: 'حجوزاتي', path: '/beneficiary/bookings' },
+    { name: 'الإشعارات', path: '/beneficiary/notifications' },
+    { name: 'تواصل معنا', path: '/contact' },
+  ];
+  const providerLinks = [
+    { name: 'لوحتي', path: '/provider/dashboard' },
+    { name: 'خدماتي', path: '/provider/services' },
+    { name: 'الطلبات الواردة', path: '/provider/bookings' },
+    { name: 'الإشعارات', path: '/provider/notifications' },
+    { name: 'الدعم الفني', path: '/contact' },
+  ];
+  const navLinks = !isAuthenticated || !user ? guestLinks : isProvider ? providerLinks : beneficiaryLinks;
 
   const handleLogout = async () => {
     await logout();
@@ -95,7 +112,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {navLinks.map(link => {
               const isActive = location.pathname === link.path;
               return (
@@ -115,7 +132,8 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* User Controls / Auth CTA */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3">
+            {isAuthenticated && user && <NotificationBell />}
             <LanguageToggle />
             {isAuthenticated && user ? (
               <div className="relative">
@@ -195,7 +213,8 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile Hamburger Button */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-2">
+            {isAuthenticated && user && <NotificationBell />}
             <LanguageToggle />
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -210,7 +229,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-[#E3E8E5] px-4 pt-3 pb-6 space-y-3 animate-slide-up">
+        <div className="lg:hidden bg-white border-b border-[#E3E8E5] px-4 pt-3 pb-6 space-y-3 animate-slide-up">
           <div className="space-y-1">
             {navLinks.map(link => (
               <Link

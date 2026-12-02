@@ -16,6 +16,13 @@
     direction: rtl;
   }
 
+  /* منع انزياح الصفحة يمين ويسار في الجوال */
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   /* لغة العرض الإنجليزية: الصفحة من اليسار لليمين */
   html[dir='ltr'] {
     direction: ltr;

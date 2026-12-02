@@ -755,6 +755,22 @@ export const EN: Record<string, string> = {
   "استقبال عند البوابة، مرافقة الطواف والسعي": "Meeting at the gate, accompanying Tawaf and Sa'i",
   "استقبال عند البوابة المتفق عليها\nتوجيه مسار الطواف في أوقات الهدوء\nمرافقة السعي بين الصفا والمروة": "Meeting at the agreed gate\nGuiding Tawaf at quiet times\nAccompanying Sa'i between Safa and Marwa",
   "ساعتان": "2 hours",
+
+  // ===== القوائم الجديدة والإشعارات =====
+  "لوحتي": "My Dashboard",
+  "خدماتي": "My Services",
+  "الطلبات الواردة": "Incoming Requests",
+  "الإشعارات": "Notifications",
+  "الدعم الفني": "Technical Support",
+  "الخدمات": "Services",
+  "عرض الحجز": "View booking",
+  "آخر التحديثات على حجوزاتك وتقييماتك ورسائلك.": "Latest updates on your bookings, ratings and messages.",
+  "لا توجد إشعارات حالياً": "No notifications yet",
+  "ستظهر هنا إشعارات الحجوزات الجديدة وتغيّر حالتها والتقييمات.": "New bookings, status changes and ratings will appear here.",
+  "تقييم جديد": "New rating",
+  "رسالة جديدة": "New message",
+  "تم تأكيد الحجز": "Booking confirmed",
+  "تم إكمال الحجز": "Booking completed",
 };
 
 /**
@@ -783,4 +799,5 @@ export const EN_PATTERNS: Array<[RegExp, string]> = [
   [/^([\d.]+(?:\s*-\s*[\d.]+)?) ساعات$/, '$1 hours'],
   [/^([\d.]+(?:\s*-\s*[\d.]+)?) ساعة$/, '$1 hours'],
   [/^(\d+) سنوات$/, '$1 years'],
+  [/^وصلك تقييم (\d+) من 5 على خدمتك$/, 'You received a $1 out of 5 rating on your service'],
 ];
