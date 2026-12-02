@@ -5,179 +5,98 @@ namespace Wisal;
 
 use PDO;
 
+/**
+ * الحجوزات
+ * GET   /api/bookings              حجوزاتي (المستفيد: حجوزاته، مقدم الخدمة: الطلبات الواردة له)
+ * GET   /api/bookings/{id}
+ * POST  /api/bookings              حجز جديد (مستفيد)
+ * PATCH /api/bookings/{id}/status  تغيير حالة الحجز
+ */
 final class Bookings
 {
-    private static function fail(
-        int $status,
-        string $code,
-        string $message
-    ): never {
-        Response::json($status, [
-            'success' => false,
-            'error' => [
-                'code' => $code,
-                'message' => $message,
-            ],
-        ]);
-    }
-
     private static function query(): string
     {
         return '
             SELECT
-                b.id,
-                b.user_id,
-                b.service_id,
-                b.booking_date,
-                b.meeting_location,
-                b.status,
-                s.service_name,
-                s.price,
+                b.id, b.booking_number, b.user_id, b.service_id, b.provider_id AS b_provider_id,
+                b.booking_date, b.time_slot, b.meeting_location, b.meeting_location_text,
+                b.beneficiary_name_snapshot, b.beneficiary_phone_snapshot,
+                b.provider_name_snapshot, b.provider_phone_snapshot, b.service_name_snapshot,
+                b.total_price, b.currency, b.notes, b.status, b.cancellation_reason, b.created_at,
+                s.service_name, s.price,
                 p.id AS provider_id,
-                pu.name AS provider_name,
-                pu.phone AS provider_phone,
-                bu.name AS beneficiary_name,
-                bu.phone AS beneficiary_phone
+                pu.id AS provider_user_id, pu.name AS provider_name, pu.phone AS provider_phone,
+                bu.name AS beneficiary_name, bu.phone AS beneficiary_phone,
+                EXISTS(SELECT 1 FROM ratings r WHERE r.booking_id = b.id) AS rated
             FROM bookings b
-            INNER JOIN services s
-                ON s.id = b.service_id
-            INNER JOIN providers p
-                ON p.id = s.provider_id
-            INNER JOIN users pu
-                ON pu.id = p.user_id
-            INNER JOIN users bu
-                ON bu.id = b.user_id
+            INNER JOIN services s ON s.id = b.service_id
+            INNER JOIN providers p ON p.id = s.provider_id
+            INNER JOIN users pu ON pu.id = p.user_id
+            INNER JOIN users bu ON bu.id = b.user_id
         ';
     }
 
     private static function format(array $row): array
     {
         $date = new \DateTimeImmutable($row['booking_date']);
-
         return [
-            'id' => (string) $row['id'],
-            'bookingNumber' =>
-                'WSL-' . $date->format('Y') . '-' .
-                str_pad((string) $row['id'], 6, '0', STR_PAD_LEFT),
-
-            'serviceId' => (string) $row['service_id'],
-            'serviceTitle' => $row['service_name'],
-
-            'providerId' => (string) $row['provider_id'],
-            'providerName' => $row['provider_name'],
-            'providerPhone' => $row['provider_phone'],
-
-            'beneficiaryId' => (string) $row['user_id'],
-            'beneficiaryName' => $row['beneficiary_name'],
-            'beneficiaryPhone' => $row['beneficiary_phone'],
-
+            'id' => (string)$row['id'],
+            'bookingNumber' => $row['booking_number']
+                ?: 'WSL-' . $date->format('Y') . '-' . str_pad((string)$row['id'], 6, '0', STR_PAD_LEFT),
+            'serviceId' => (string)$row['service_id'],
+            'serviceTitle' => $row['service_name_snapshot'] ?: $row['service_name'],
+            'providerId' => (string)$row['provider_id'],
+            'providerName' => $row['provider_name_snapshot'] ?: $row['provider_name'],
+            'providerPhone' => $row['provider_phone_snapshot'] ?: $row['provider_phone'],
+            'beneficiaryId' => (string)$row['user_id'],
+            'beneficiaryName' => $row['beneficiary_name_snapshot'] ?: $row['beneficiary_name'],
+            'beneficiaryPhone' => $row['beneficiary_phone_snapshot'] ?: $row['beneficiary_phone'],
             'date' => $date->format('Y-m-d'),
-            'timeSlot' => $date->format('H:i'),
-            'meetingPoint' => $row['meeting_location'] ?? '',
-
-            'notes' => '',
-            'totalPrice' => (float) $row['price'],
+            'timeSlot' => $row['time_slot'] ?: $date->format('H:i'),
+            'meetingPoint' => $row['meeting_location'] ?? $row['meeting_location_text'] ?? '',
+            'notes' => $row['notes'] ?? '',
+            'totalPrice' => (float)($row['total_price'] > 0 ? $row['total_price'] : $row['price']),
+            'currency' => $row['currency'] ?? 'SAR',
             'status' => $row['status'],
-            'createdAt' => '',
-            'rated' => false,
+            'cancellationReason' => $row['cancellation_reason'],
+            'createdAt' => $row['created_at'],
+            'rated' => (bool)$row['rated'],
         ];
-    }
-
-    private static function currentUser(): array
-    {
-        Auth::start();
-
-        $userId = (int) ($_SESSION['user_id'] ?? 0);
-
-        if ($userId <= 0) {
-            self::fail(401, 'UNAUTHENTICATED', 'يرجى تسجيل الدخول');
-        }
-
-        $db = Database::connect();
-
-        $stmt = $db->prepare(
-            'SELECT u.id, u.user_type, p.id AS provider_id
-             FROM users u
-             LEFT JOIN providers p ON p.user_id = u.id
-             WHERE u.id = ?
-             LIMIT 1'
-        );
-
-        $stmt->execute([$userId]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$user) {
-            self::fail(401, 'UNAUTHENTICATED', 'الجلسة غير صالحة');
-        }
-
-        return $user;
     }
 
     public static function index(): never
     {
-        $user = self::currentUser();
+        $user = Util::requireUser();
         $db = Database::connect();
-
-        if ($user['user_type'] === 'beneficiary') {
-            $stmt = $db->prepare(
-                self::query() .
-                ' WHERE b.user_id = ?
-                  ORDER BY b.id DESC'
-            );
-
-            $stmt->execute([(int) $user['id']]);
+        if ($user['user_type'] === 'provider') {
+            $stmt = $db->prepare(self::query() . ' WHERE p.id = ? ORDER BY b.id DESC');
+            $stmt->execute([(int)$user['provider_id']]);
         } else {
-            $stmt = $db->prepare(
-                self::query() .
-                ' WHERE p.id = ?
-                  ORDER BY b.id DESC'
-            );
-
-            $stmt->execute([(int) $user['provider_id']]);
+            $stmt = $db->prepare(self::query() . ' WHERE b.user_id = ? ORDER BY b.id DESC');
+            $stmt->execute([(int)$user['id']]);
         }
-
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        Response::json(200, [
-            'success' => true,
-            'data' => array_map([self::class, 'format'], $rows),
-        ]);
+        Util::ok(array_map([self::class, 'format'], $stmt->fetchAll(PDO::FETCH_ASSOC)));
     }
 
-    public static function show(int $id): never
+    /** يجيب الحجز لو المستخدم صاحبه (المستفيد أو مقدم الخدمة) */
+    private static function findForUser(PDO $db, int $id, array $user, bool $lock = false): array
     {
-        $user = self::currentUser();
-        $db = Database::connect();
-
-        $stmt = $db->prepare(
-            self::query() .
-            ' WHERE b.id = ?
-              LIMIT 1'
-        );
-
+        $stmt = $db->prepare(self::query() . ' WHERE b.id = ? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''));
         $stmt->execute([$id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) Util::fail(404, 'NOT_FOUND', 'الحجز غير موجود');
+        $isBeneficiary = $user['user_type'] === 'beneficiary' && (int)$row['user_id'] === (int)$user['id'];
+        $isProvider = $user['user_type'] === 'provider' && (int)$row['provider_id'] === (int)$user['provider_id'];
+        if (!$isBeneficiary && !$isProvider) Util::fail(404, 'NOT_FOUND', 'الحجز غير موجود');
+        $row['_is_beneficiary'] = $isBeneficiary;
+        return $row;
+    }
 
-        if (!$row) {
-            self::fail(404, 'NOT_FOUND', 'الحجز غير موجود');
-        }
-
-        $isBeneficiary =
-            $user['user_type'] === 'beneficiary' &&
-            (int) $row['user_id'] === (int) $user['id'];
-
-        $isProvider =
-            $user['user_type'] === 'provider' &&
-            (int) $row['provider_id'] === (int) $user['provider_id'];
-
-        if (!$isBeneficiary && !$isProvider) {
-            self::fail(404, 'NOT_FOUND', 'الحجز غير موجود');
-        }
-
-        Response::json(200, [
-            'success' => true,
-            'data' => self::format($row),
-        ]);
+    public static function show(int $id, int $status = 200): never
+    {
+        $user = Util::requireUser();
+        $row = self::findForUser(Database::connect(), $id, $user);
+        Util::ok(self::format($row), $status);
     }
 
     public static function create(): never
@@ -185,170 +104,124 @@ final class Bookings
         $beneficiaryId = Auth::requireBeneficiary();
         $data = Auth::body();
 
-        $serviceId = filter_var(
-            $data['serviceId'] ?? null,
-            FILTER_VALIDATE_INT
-        );
-
-        if ($serviceId === false || $serviceId <= 0) {
-            self::fail(422, 'VALIDATION_ERROR', 'معرّف الخدمة غير صالح');
-        }
+        $serviceId = filter_var($data['serviceId'] ?? null, FILTER_VALIDATE_INT);
+        if ($serviceId === false || $serviceId <= 0) Util::invalid('معرّف الخدمة غير صالح');
 
         $date = $data['bookingDate'] ?? null;
-
-        if (
-            !is_string($date) ||
-            !preg_match(
-                '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/',
-                $date
-            )
-        ) {
-            self::fail(422, 'VALIDATION_ERROR', 'صيغة موعد الحجز غير صحيحة');
+        if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $date)) {
+            Util::invalid('صيغة موعد الحجز غير صحيحة');
+        }
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $date);
+        if (!$parsed || $parsed->format('Y-m-d H:i:s') !== $date || $parsed <= new \DateTimeImmutable()) {
+            Util::invalid('موعد الحجز لازم يكون في المستقبل');
         }
 
-        $parsedDate = \DateTimeImmutable::createFromFormat(
-            '!Y-m-d H:i:s',
-            $date
-        );
-
-        if (
-            !$parsedDate ||
-            $parsedDate->format('Y-m-d H:i:s') !== $date ||
-            $parsedDate <= new \DateTimeImmutable()
-        ) {
-            self::fail(422, 'VALIDATION_ERROR', 'موعد الحجز غير صالح');
-        }
-
-        $location = $data['meetingLocation'] ?? null;
-
-        if (
-            !is_string($location) ||
-            trim($location) === '' ||
-            mb_strlen(trim($location), 'UTF-8') > 255
-        ) {
-            self::fail(422, 'VALIDATION_ERROR', 'نقطة الالتقاء غير صالحة');
-        }
+        $location = Util::text($data, 'meetingLocation', 1, 255, 'نقطة الالتقاء');
+        $timeSlot = Util::optText($data, 'timeSlot', 100);
+        $notes = Util::optText($data, 'notes', 2000);
+        $nameSnap = Util::optText($data, 'beneficiaryName', 150);
+        $phoneSnap = Util::optText($data, 'beneficiaryPhone', 25);
 
         $db = Database::connect();
-
         $stmt = $db->prepare(
-            'SELECT id FROM services WHERE id = ? LIMIT 1'
+            'SELECT s.id, s.service_name, s.price, s.is_active, p.id AS provider_id, pu.id AS provider_user_id,
+                    pu.name AS provider_name, pu.phone AS provider_phone, bu.name AS b_name, bu.phone AS b_phone
+             FROM services s
+             JOIN providers p ON p.id = s.provider_id
+             JOIN users pu ON pu.id = p.user_id
+             JOIN users bu ON bu.id = ?
+             WHERE s.id = ? LIMIT 1'
         );
+        $stmt->execute([$beneficiaryId, $serviceId]);
+        $svc = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$svc) Util::fail(404, 'NOT_FOUND', 'الخدمة غير موجودة');
+        if ((int)$svc['is_active'] !== 1) Util::fail(409, 'SERVICE_INACTIVE', 'هذه الخدمة موقوفة حالياً');
 
-        $stmt->execute([$serviceId]);
+        $find = $db->prepare('SELECT id FROM meeting_points WHERE name_ar = ? LIMIT 1');
+        $find->execute([$location]);
+        $pointId = $find->fetchColumn();
 
-        if (!$stmt->fetchColumn()) {
-            self::fail(404, 'NOT_FOUND', 'الخدمة غير موجودة');
+        $db->beginTransaction();
+        try {
+            $insert = $db->prepare(
+                'INSERT INTO bookings
+                    (booking_number, user_id, service_id, provider_id, booking_date, time_slot, meeting_point_id,
+                     meeting_location, beneficiary_name_snapshot, beneficiary_phone_snapshot,
+                     provider_name_snapshot, provider_phone_snapshot, service_name_snapshot, total_price, notes, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $id = 0;
+            for ($try = 0; $try < 5 && $id === 0; $try++) {
+                // رقم حجز مثل WSL-2026-483920
+                $number = 'WSL-' . $parsed->format('Y') . '-' . random_int(100000, 999999);
+                try {
+                    $insert->execute([
+                        $number, $beneficiaryId, $serviceId, (int)$svc['provider_id'], $date, $timeSlot,
+                        $pointId === false ? null : (int)$pointId, $location,
+                        $nameSnap ?? $svc['b_name'], $phoneSnap ?? $svc['b_phone'],
+                        $svc['provider_name'], $svc['provider_phone'], $svc['service_name'],
+                        (float)$svc['price'], $notes, 'pending',
+                    ]);
+                    $id = (int)$db->lastInsertId();
+                } catch (\PDOException $e) {
+                    if ($e->getCode() !== '23000' || $try === 4) throw $e; // تكرار رقم الحجز: نجرب رقم ثاني
+                }
+            }
+            $db->prepare('INSERT INTO booking_status_history (booking_id, changed_by_user_id, old_status, new_status, change_note) VALUES (?, ?, NULL, ?, ?)')
+                ->execute([$id, $beneficiaryId, 'pending', 'إنشاء الحجز']);
+            Util::notify($db, (int)$svc['provider_user_id'], $id, 'طلب حجز جديد',
+                'وصلك طلب حجز جديد لخدمة: ' . $svc['service_name']);
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
         }
-
-        $stmt = $db->prepare(
-            'INSERT INTO bookings
-                (user_id, service_id, booking_date, meeting_location, status)
-             VALUES (?, ?, ?, ?, ?)'
-        );
-
-        $stmt->execute([
-            $beneficiaryId,
-            $serviceId,
-            $date,
-            trim($location),
-            'pending',
-        ]);
-
-        self::show((int) $db->lastInsertId());
+        self::show($id, 201);
     }
 
     public static function updateStatus(int $id): never
     {
-        $user = self::currentUser();
+        $user = Util::requireUser();
         $data = Auth::body();
-
         $newStatus = $data['status'] ?? null;
-
-        if (
-            !is_string($newStatus) ||
-            !in_array(
-                $newStatus,
-                ['confirmed', 'cancelled', 'completed'],
-                true
-            )
-        ) {
-            self::fail(422, 'VALIDATION_ERROR', 'حالة الحجز غير صالحة');
+        if (!is_string($newStatus) || !in_array($newStatus, ['confirmed', 'rejected', 'cancelled', 'completed'], true)) {
+            Util::invalid('حالة الحجز غير صالحة');
         }
+        $reason = Util::optText($data, 'reason', 500);
 
         $db = Database::connect();
-
         $db->beginTransaction();
-
         try {
-            $stmt = $db->prepare(
-                self::query() .
-                ' WHERE b.id = ?
-                  FOR UPDATE'
-            );
-
-            $stmt->execute([$id]);
-            $booking = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$booking) {
-                $db->rollBack();
-                self::fail(404, 'NOT_FOUND', 'الحجز غير موجود');
-            }
-
-            $isBeneficiary =
-                $user['user_type'] === 'beneficiary' &&
-                (int) $booking['user_id'] === (int) $user['id'];
-
-            $isProvider =
-                $user['user_type'] === 'provider' &&
-                (int) $booking['provider_id'] === (int) $user['provider_id'];
-
-            if (!$isBeneficiary && !$isProvider) {
-                $db->rollBack();
-                self::fail(404, 'NOT_FOUND', 'الحجز غير موجود');
-            }
-
-            $oldStatus = $booking['status'];
-
+            $booking = self::findForUser($db, $id, $user, true);
+            $isBeneficiary = $booking['_is_beneficiary'];
+            $old = $booking['status'];
             $allowed = $isBeneficiary
-                ? [
-                    'pending' => ['cancelled'],
-                    'confirmed' => ['cancelled'],
-                ]
-                : [
-                    'pending' => ['confirmed', 'cancelled'],
-                    'confirmed' => ['completed', 'cancelled'],
-                ];
-
-            if (
-                !in_array(
-                    $newStatus,
-                    $allowed[$oldStatus] ?? [],
-                    true
-                )
-            ) {
+                ? ['pending' => ['cancelled'], 'confirmed' => ['cancelled']]
+                : ['pending' => ['confirmed', 'rejected', 'cancelled'], 'confirmed' => ['completed', 'cancelled']];
+            if (!in_array($newStatus, $allowed[$old] ?? [], true)) {
                 $db->rollBack();
-                self::fail(
-                    409,
-                    'INVALID_STATUS_TRANSITION',
-                    'لا يمكن تغيير الحجز إلى الحالة المطلوبة'
-                );
+                Util::fail(409, 'INVALID_STATUS_TRANSITION', 'لا يمكن تغيير الحجز إلى الحالة المطلوبة');
             }
 
-            $stmt = $db->prepare(
-                'UPDATE bookings SET status = ? WHERE id = ?'
-            );
+            if ($newStatus === 'cancelled') {
+                $db->prepare('UPDATE bookings SET status = ?, cancelled_by_user_id = ?, cancellation_reason = ? WHERE id = ?')
+                    ->execute([$newStatus, (int)$user['id'], $reason, $id]);
+            } else {
+                $db->prepare('UPDATE bookings SET status = ? WHERE id = ?')->execute([$newStatus, $id]);
+            }
+            $db->prepare('INSERT INTO booking_status_history (booking_id, changed_by_user_id, old_status, new_status, change_note) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$id, (int)$user['id'], $old, $newStatus, $reason]);
 
-            $stmt->execute([$newStatus, $id]);
+            $labels = ['confirmed' => 'تم تأكيد حجزك', 'rejected' => 'تم رفض حجزك', 'cancelled' => 'تم إلغاء الحجز', 'completed' => 'اكتملت الخدمة'];
+            $notifyUser = $isBeneficiary ? (int)$booking['provider_user_id'] : (int)$booking['user_id'];
+            $service = $booking['service_name_snapshot'] ?: $booking['service_name'];
+            Util::notify($db, $notifyUser, $id, $labels[$newStatus],
+                $labels[$newStatus] . ' - ' . $service . ' (' . ($booking['booking_number'] ?? '') . ')');
             $db->commit();
-
-            self::show($id);
-        } catch (\Throwable $exception) {
-            if ($db->inTransaction()) {
-                $db->rollBack();
-            }
-
-            throw $exception;
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
         }
+        self::show($id);
     }
 }

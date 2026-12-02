@@ -81,16 +81,94 @@ final class Auth
         return $v;
     }
 
+    /** الجنس: ذكر أو أنثى (مطلوب في التسجيل) */
+    private static function gender(array $data, bool $required = true): ?string
+    {
+        $g = $data['gender'] ?? null;
+        if (!$required && ($g === null || $g === '')) return null;
+        if (!in_array($g, ['male', 'female'], true)) self::invalid('اختر الجنس: ذكر أو أنثى');
+        return $g;
+    }
+
+    /** رابط الصورة الافتراضية حسب الجنس (محفوظة في السيرفر داخل public/images/avatars) */
+    public static function defaultAvatar(string $gender): string
+    {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+        $host = $_SERVER['HTTP_HOST'] ?? 'wesal-app.alwaysdata.net';
+        return ($https ? 'https' : 'http') . '://' . $host . '/images/avatars/' . ($gender === 'female' ? 'female' : 'male') . '.png';
+    }
+
+    /** هل الصورة الحالية وحدة من الصور الافتراضية (عشان نغيرها لو تغير الجنس) */
+    private static function isDefaultAvatar(?string $url): bool
+    {
+        return $url === null || $url === '' || str_contains($url, '/images/avatars/');
+    }
+
+    /** جنس مقدم الخدمة نعرفه من صورته الافتراضية (جدول providers ما فيه عمود للجنس) */
+    private static function genderFromAvatar(?string $url): ?string
+    {
+        if ($url === null) return null;
+        if (str_contains($url, '/images/avatars/female')) return 'female';
+        if (str_contains($url, '/images/avatars/male')) return 'male';
+        return null;
+    }
+
     private static function current(PDO $db, int $id): ?array
     {
-        $stmt = $db->prepare('SELECT u.id, u.name, u.phone, u.user_type, u.created_at, p.id AS provider_id, p.age, p.service_type, p.experience_years, p.languages FROM users u LEFT JOIN providers p ON p.user_id = u.id WHERE u.id = ? LIMIT 1');
+        $stmt = $db->prepare(
+            'SELECT u.id, u.name, u.phone, u.email, u.user_type, u.avatar_url, u.created_at,
+                    l.name_ar AS preferred_language,
+                    bp.age AS b_age, bp.nationality AS b_nationality, bp.gender AS b_gender,
+                    p.id AS provider_id, p.age AS p_age, p.nationality AS p_nationality, p.service_type,
+                    p.experience_years, p.languages, p.bio, p.is_verified, p.verification_status,
+                    p.average_rating, p.ratings_count
+             FROM users u
+             LEFT JOIN languages l ON l.id = u.preferred_language_id
+             LEFT JOIN beneficiary_profiles bp ON bp.user_id = u.id
+             LEFT JOIN providers p ON p.user_id = u.id
+             WHERE u.id = ? AND u.is_active = 1 LIMIT 1'
+        );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
         if (!$row) return null;
-        $user = ['id' => (int)$row['id'], 'fullName' => $row['name'], 'phone' => $row['phone'], 'role' => $row['user_type'], 'createdAt' => $row['created_at']];
+        $isProvider = $row['user_type'] === 'provider';
+        $age = $isProvider ? $row['p_age'] : $row['b_age'];
+        $user = [
+            'id' => (int)$row['id'],
+            'fullName' => $row['name'],
+            'phone' => $row['phone'],
+            'email' => $row['email'],
+            'role' => $row['user_type'],
+            'avatar' => $row['avatar_url'] ?? '',
+            'age' => $age === null ? null : (int)$age,
+            'nationality' => $isProvider ? $row['p_nationality'] : $row['b_nationality'],
+            'gender' => $isProvider
+                ? self::genderFromAvatar($row['avatar_url'])
+                : (in_array($row['b_gender'], ['male', 'female'], true) ? $row['b_gender'] : self::genderFromAvatar($row['avatar_url'])),
+            'preferredLanguage' => $row['preferred_language'],
+            'createdAt' => $row['created_at'],
+        ];
         $provider = null;
-        if ($row['user_type'] === 'provider' && $row['provider_id'] !== null) {
-            $provider = ['id' => (int)$row['provider_id'], 'userId' => (int)$row['id'], 'fullName' => $row['name'], 'phone' => $row['phone'], 'age' => (int)$row['age'], 'serviceType' => $row['service_type'], 'experienceYears' => (int)$row['experience_years'], 'languages' => $row['languages'] === '' || $row['languages'] === null ? [] : explode(',', $row['languages'])];
+        if ($isProvider && $row['provider_id'] !== null) {
+            $provider = [
+                'id' => (int)$row['provider_id'],
+                'userId' => (int)$row['id'],
+                'fullName' => $row['name'],
+                'phone' => $row['phone'],
+                'age' => (int)$row['p_age'],
+                'nationality' => $row['p_nationality'],
+                'serviceType' => $row['service_type'],
+                'experienceYears' => (int)$row['experience_years'],
+                'languages' => $row['languages'] === '' || $row['languages'] === null ? [] : explode(',', $row['languages']),
+                'bio' => $row['bio'] ?? '',
+                'isVerified' => (bool)$row['is_verified'],
+                'verificationStatus' => $row['verification_status'],
+                'rating' => (float)$row['average_rating'],
+                'reviewsCount' => (int)$row['ratings_count'],
+                'avatar' => $row['avatar_url'] ?? '',
+                'gender' => self::genderFromAvatar($row['avatar_url']),
+            ];
         }
         return ['user' => $user, 'provider' => $provider];
     }
@@ -100,38 +178,73 @@ final class Auth
         session_regenerate_id(true);
         $_SESSION['user_id'] = $id;
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
-        return self::current(Database::connect(), $id);
+        $db = Database::connect();
+        $db->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$id]);
+        return self::current($db, $id);
+    }
+
+    /** يقرأ اللغات المختارة من الطلب */
+    private static function languagesList(array $data, bool $required): array
+    {
+        if (!isset($data['languages'])) {
+            if ($required) self::invalid('اختر لغة واحدة على الأقل');
+            return [];
+        }
+        if (!is_array($data['languages']) || count($data['languages']) > 8) self::invalid('اللغات غير صالحة');
+        $langs = [];
+        foreach ($data['languages'] as $lang) {
+            if (!is_string($lang) || trim($lang) === '' || str_contains($lang, ',')) self::invalid('اللغات غير صالحة');
+            $langs[] = trim($lang);
+        }
+        $langs = array_values(array_unique($langs));
+        if ($required && count($langs) < 1) self::invalid('اختر لغة واحدة على الأقل');
+        if (strlen(implode(',', $langs)) > 255) self::invalid('اللغات طويلة جداً');
+        return $langs;
+    }
+
+    /** يحفظ لغات مقدم الخدمة في جدول provider_languages (اللغات المعروفة فقط) */
+    private static function saveProviderLanguages(PDO $db, int $providerId, array $langs): void
+    {
+        $db->prepare('DELETE FROM provider_languages WHERE provider_id = ?')->execute([$providerId]);
+        $ins = $db->prepare('INSERT IGNORE INTO provider_languages (provider_id, language_id) VALUES (?, ?)');
+        foreach ($langs as $lang) {
+            $langId = Util::languageId($db, $lang);
+            if ($langId !== null) $ins->execute([$providerId, $langId]);
+        }
     }
 
     public static function register(string $role): never
     {
         $data = self::body();
-        $name = self::field($data, 'fullName', 2, 100);
+        $name = self::field($data, 'fullName', 2, 150);
         $phone = self::phone($data);
         $password = self::password($data);
-        $age = null; $serviceType = null; $experience = null; $languages = null;
+        $nationality = Util::optText($data, 'nationality', 100);
+        $prefLang = Util::optText($data, 'preferredLanguage', 100);
+        // الجنس: التطبيق يرسله دائماً، والموقع إذا ما أرسله يكمل التسجيل عادي بدون صورة
+        $gender = self::gender($data, false);
         if ($role === 'provider') {
             $age = self::number($data, 'age', 18, 100);
-            $serviceType = self::field($data, 'serviceType', 2, 100);
+            $serviceType = self::field($data, 'serviceType', 2, 150);
             $experience = self::number($data, 'experienceYears', 0, 80);
-            if (!isset($data['languages']) || !is_array($data['languages']) || count($data['languages']) < 1 || count($data['languages']) > 8) self::invalid('اختر لغة واحدة على الأقل');
-            $langs = [];
-            foreach ($data['languages'] as $lang) {
-                if (!is_string($lang) || trim($lang) === '' || str_contains($lang, ',')) self::invalid('اللغات غير صالحة');
-                $langs[] = trim($lang);
-            }
-            $languages = implode(',', array_unique($langs));
-            if (strlen($languages) > 255) self::invalid('اللغات طويلة جداً');
+            $langs = self::languagesList($data, true);
+            $bio = Util::optText($data, 'bio', 5000);
+        } else {
+            $age = Util::optInt($data, 'age', 1, 120);
         }
         $db = Database::connect();
         try {
             $db->beginTransaction();
-            $stmt = $db->prepare('INSERT INTO users (name, phone, password, user_type) VALUES (?, ?, ?, ?)');
-            $stmt->execute([$name, $phone, password_hash($password, PASSWORD_DEFAULT), $role]);
+            $stmt = $db->prepare('INSERT INTO users (name, phone, password, user_type, avatar_url, preferred_language_id) VALUES (?, ?, ?, ?, ?, ?)');
+            $stmt->execute([$name, $phone, password_hash($password, PASSWORD_DEFAULT), $role, $gender === null ? null : self::defaultAvatar($gender), Util::languageId($db, $prefLang)]);
             $id = (int)$db->lastInsertId();
             if ($role === 'provider') {
-                $stmt = $db->prepare('INSERT INTO providers (user_id, age, service_type, experience_years, languages) VALUES (?, ?, ?, ?, ?)');
-                $stmt->execute([$id, $age, $serviceType, $experience, $languages]);
+                $stmt = $db->prepare('INSERT INTO providers (user_id, age, nationality, service_type, experience_years, languages, bio) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$id, $age, $nationality, $serviceType, $experience, implode(',', $langs), $bio]);
+                self::saveProviderLanguages($db, (int)$db->lastInsertId(), $langs);
+            } else {
+                $stmt = $db->prepare('INSERT INTO beneficiary_profiles (user_id, age, nationality, gender) VALUES (?, ?, ?, ?)');
+                $stmt->execute([$id, $age, $nationality, $gender ?? 'unspecified']);
             }
             $db->commit();
         } catch (PDOException $e) {
@@ -145,17 +258,69 @@ final class Auth
         Response::json(201, ['success' => true, 'data' => self::establish($id)]);
     }
 
+    /** تعديل الملف الشخصي للمستخدم الحالي: PUT /api/auth/profile */
+    public static function updateProfile(): never
+    {
+        $me = Util::requireUser();
+        $id = (int)$me['id'];
+        $data = self::body();
+        $name = self::field($data, 'fullName', 2, 150);
+        $phone = self::phone($data);
+        $nationality = Util::optText($data, 'nationality', 100);
+        $prefLang = Util::optText($data, 'preferredLanguage', 100);
+        $gender = self::gender($data, false);
+        $db = Database::connect();
+        try {
+            $db->beginTransaction();
+            if ($gender !== null) {
+                // نغير الصورة للصورة الافتراضية الجديدة بس إذا ما كانت صورة شخصية مرفوعة
+                $stmt = $db->prepare('SELECT avatar_url FROM users WHERE id = ?');
+                $stmt->execute([$id]);
+                if (self::isDefaultAvatar($stmt->fetchColumn() ?: null)) {
+                    $db->prepare('UPDATE users SET avatar_url = ? WHERE id = ?')->execute([self::defaultAvatar($gender), $id]);
+                }
+            }
+            $db->prepare('UPDATE users SET name = ?, phone = ?, preferred_language_id = COALESCE(?, preferred_language_id) WHERE id = ?')
+                ->execute([$name, $phone, Util::languageId($db, $prefLang), $id]);
+            if ($me['user_type'] === 'provider') {
+                $age = self::number($data, 'age', 18, 100);
+                $serviceType = self::field($data, 'serviceType', 2, 150);
+                $experience = self::number($data, 'experienceYears', 0, 80);
+                $langs = self::languagesList($data, true);
+                $bio = Util::optText($data, 'bio', 5000);
+                $db->prepare('UPDATE providers SET age = ?, nationality = COALESCE(?, nationality), service_type = ?, experience_years = ?, languages = ?, bio = ? WHERE user_id = ?')
+                    ->execute([$age, $nationality, $serviceType, $experience, implode(',', $langs), $bio, $id]);
+                if ($me['provider_id'] !== null) self::saveProviderLanguages($db, (int)$me['provider_id'], $langs);
+            } else {
+                $age = Util::optInt($data, 'age', 1, 120);
+                $db->prepare('INSERT INTO beneficiary_profiles (user_id, age, nationality, gender) VALUES (?, ?, ?, COALESCE(?, \'unspecified\'))
+                              ON DUPLICATE KEY UPDATE age = VALUES(age), nationality = VALUES(nationality),
+                              gender = COALESCE(?, gender)')
+                    ->execute([$id, $age, $nationality, $gender, $gender]);
+            }
+            $db->commit();
+        } catch (PDOException $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            if ($e->getCode() === '23000') Response::json(409, ['success' => false, 'error' => ['code' => 'PHONE_EXISTS', 'message' => 'رقم الجوال مسجل لمستخدم آخر']]);
+            throw $e;
+        }
+        Response::json(200, ['success' => true, 'data' => self::current($db, $id)]);
+    }
+
     public static function login(): never
     {
         $data = self::body();
         $phone = self::phone($data);
         $pass = $data['password'] ?? '';
         $db = Database::connect();
-        $stmt = $db->prepare('SELECT id, password FROM users WHERE phone = ? LIMIT 1');
+        $stmt = $db->prepare('SELECT id, password, is_active FROM users WHERE phone = ? LIMIT 1');
         $stmt->execute([$phone]);
         $row = $stmt->fetch();
         if (!is_string($pass) || !$row || !password_verify($pass, $row['password'])) {
             Response::json(401, ['success' => false, 'error' => ['code' => 'INVALID_CREDENTIALS', 'message' => 'رقم الجوال أو كلمة المرور غير صحيحة']]);
+        }
+        if ((int)$row['is_active'] !== 1) {
+            Response::json(403, ['success' => false, 'error' => ['code' => 'ACCOUNT_DISABLED', 'message' => 'هذا الحساب موقوف، تواصل مع إدارة المنصة']]);
         }
         Response::json(200, ['success' => true, 'data' => self::establish((int)$row['id'])]);
     }
