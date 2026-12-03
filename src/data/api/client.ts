@@ -84,3 +84,34 @@ export async function apiRequest<T>(
 
   return payload.data;
 }
+
+/**
+ * رفع ملف (مثل صورة في المحادثة) مع بيانات إضافية، بصيغة multipart/form-data
+ */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const csrf = await getCsrfToken();
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-CSRF-Token': csrf },
+      body: form,
+    });
+  } catch {
+    throw new Error('تعذر الاتصال بخادم وصال. تحقق من اتصالك بالإنترنت.');
+  }
+
+  let payload: ApiResponse<T>;
+  try {
+    payload = (await response.json()) as ApiResponse<T>;
+  } catch {
+    throw new Error('تعذر رفع الصورة، حاول مرة ثانية');
+  }
+
+  if (!response.ok || !payload.success || payload.data === undefined) {
+    throw new Error(payload.error?.message || 'تعذر رفع الصورة، حاول مرة ثانية');
+  }
+  return payload.data;
+}

@@ -112,6 +112,7 @@ export interface ChatMessage {
   senderRole: UserRole;
   isMine: boolean;
   body: string;
+  imageUrl?: string | null;
   createdAt: string;
 }
 

@@ -801,6 +801,17 @@ export const EN: Record<string, string> = {
   "بنك الجزيرة": "Bank AlJazira",
   "البنك السعودي للاستثمار": "Saudi Investment Bank",
   "بنك الخليج الدولي": "Gulf International Bank",
+
+  // ===== صور المحادثة =====
+  "إرسال صورة": "Send image",
+  "صورة في المحادثة": "Chat image",
+  "الملف لازم يكون صورة": "The file must be an image",
+  "تعذر قراءة الصورة": "Could not read the image",
+  "تعذر رفع الصورة، حاول مرة ثانية": "Could not upload the image, please try again",
+  "حجم الصورة كبير (الحد الأقصى 5 ميجا)": "The image is too large (max 5 MB)",
+  "الملف لازم يكون صورة (JPG أو PNG أو WEBP)": "The file must be an image (JPG, PNG or WEBP)",
+  "تعذر حفظ الصورة": "Could not save the image",
+  "لا يمكن إرسال رسالة فارغة": "You can't send an empty message",
 };
 
 /**

@@ -12,11 +12,21 @@ use PDO;
  * - لا يقرأ المحادثة أو يكتب فيها إلا صاحب الحجز (المستفيد)
  *   أو مقدم الخدمة صاحب الخدمة المحجوزة.
  * - لا يمكن إرسال رسائل في حجز ملغي أو مرفوض.
+ * - يمكن إرسال صورة مع الرسالة (مثل إيصال التحويل)، وتنحفظ خارج المجلد العام
+ *   ولا يفتحها إلا طرفا الحجز.
  */
 final class Messages
 {
     private const MAX_LENGTH = 1000;
     private const LIST_LIMIT = 200;
+    private const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 ميجا
+    private const IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
+    /** مجلد صور المحادثة (خارج public عشان ما تنفتح برابط مباشر) */
+    private static function storageDir(): string
+    {
+        return dirname(__DIR__) . '/storage/chat';
+    }
 
     private static function fail(
         int $status,
@@ -113,6 +123,9 @@ final class Messages
                     : 'beneficiary',
             'isMine' => $senderId === $userId,
             'body' => $row['body'],
+            'imageUrl' => empty($row['attachment_path'])
+                ? null
+                : '/api/bookings/' . $row['booking_id'] . '/messages/' . $row['id'] . '/image',
             'createdAt' => $row['created_at'],
         ];
     }
@@ -124,7 +137,7 @@ final class Messages
         int $afterId
     ): array {
         $stmt = $db->prepare(
-            'SELECT m.id, m.booking_id, m.sender_user_id, m.body, m.created_at,
+            'SELECT m.id, m.booking_id, m.sender_user_id, m.body, m.attachment_path, m.created_at,
                     u.name AS sender_name
              FROM booking_messages m
              INNER JOIN users u ON u.id = m.sender_user_id
@@ -178,7 +191,9 @@ final class Messages
     public static function create(int $bookingId): never
     {
         $userId = self::currentUserId();
-        $data = Auth::body();
+        // الرسالة مع صورة تجي multipart/form-data، والنص بس يجي JSON
+        $isUpload = stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') !== false;
+        $data = $isUpload ? ['body' => $_POST['body'] ?? ''] : Auth::body();
         $db = self::connect();
         $booking = self::bookingFor($db, $bookingId, $userId);
 
@@ -199,7 +214,9 @@ final class Messages
         $body = trim($body);
         $length = mb_strlen($body, 'UTF-8');
 
-        if ($length === 0) {
+        $image = $isUpload ? self::validateImage() : null;
+
+        if ($length === 0 && $image === null) {
             self::fail(422, 'VALIDATION_ERROR', 'لا يمكن إرسال رسالة فارغة');
         }
 
@@ -211,17 +228,29 @@ final class Messages
             );
         }
 
+        $fileName = null;
+        if ($image !== null) {
+            $dir = self::storageDir();
+            if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
+                self::fail(500, 'UPLOAD_FAILED', 'تعذر حفظ الصورة');
+            }
+            $fileName = bin2hex(random_bytes(16)) . '.' . self::IMAGE_TYPES[$image['mime']];
+            if (!move_uploaded_file($image['tmp'], $dir . '/' . $fileName)) {
+                self::fail(500, 'UPLOAD_FAILED', 'تعذر حفظ الصورة');
+            }
+        }
+
         $stmt = $db->prepare(
-            'INSERT INTO booking_messages (booking_id, sender_user_id, body)
-             VALUES (?, ?, ?)'
+            'INSERT INTO booking_messages (booking_id, sender_user_id, body, attachment_path, attachment_mime)
+             VALUES (?, ?, ?, ?, ?)'
         );
 
-        $stmt->execute([$bookingId, $userId, $body]);
+        $stmt->execute([$bookingId, $userId, $body, $fileName, $image['mime'] ?? null]);
 
         $newId = (int) $db->lastInsertId();
 
         $stmt = $db->prepare(
-            'SELECT m.id, m.booking_id, m.sender_user_id, m.body, m.created_at,
+            'SELECT m.id, m.booking_id, m.sender_user_id, m.body, m.attachment_path, m.created_at,
                     u.name AS sender_name
              FROM booking_messages m
              INNER JOIN users u ON u.id = m.sender_user_id
@@ -236,5 +265,58 @@ final class Messages
             'success' => true,
             'data' => self::format($row, $booking, $userId),
         ]);
+    }
+
+    /** يتأكد إن الملف المرفوع صورة حقيقية وحجمها مناسب */
+    private static function validateImage(): ?array
+    {
+        $file = $_FILES['image'] ?? null;
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if (($file['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+            self::fail(422, 'VALIDATION_ERROR', 'تعذر رفع الصورة، حاول مرة ثانية');
+        }
+        if ((int) $file['size'] > self::MAX_IMAGE_BYTES) {
+            self::fail(422, 'VALIDATION_ERROR', 'حجم الصورة كبير (الحد الأقصى 5 ميجا)');
+        }
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
+        if (!isset(self::IMAGE_TYPES[$mime]) || @getimagesize($file['tmp_name']) === false) {
+            self::fail(422, 'VALIDATION_ERROR', 'الملف لازم يكون صورة (JPG أو PNG أو WEBP)');
+        }
+        return ['tmp' => $file['tmp_name'], 'mime' => $mime];
+    }
+
+    /**
+     * GET /api/bookings/{id}/messages/{messageId}/image
+     * يعرض صورة الرسالة لطرفي الحجز فقط
+     */
+    public static function image(int $bookingId, int $messageId): never
+    {
+        $userId = self::currentUserId();
+        $db = self::connect();
+        self::bookingFor($db, $bookingId, $userId);
+
+        $stmt = $db->prepare(
+            'SELECT attachment_path, attachment_mime FROM booking_messages
+             WHERE id = ? AND booking_id = ? LIMIT 1'
+        );
+        $stmt->execute([$messageId, $bookingId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        $name = $row['attachment_path'] ?? '';
+        $path = self::storageDir() . '/' . basename((string) $name);
+        if ($name === '' || !preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $name) || !is_file($path)) {
+            self::fail(404, 'NOT_FOUND', 'الصورة غير موجودة');
+        }
+
+        header_remove('Content-Type');
+        header('Content-Type: ' . ($row['attachment_mime'] ?: 'image/jpeg'));
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, max-age=86400');
+        header('X-Content-Type-Options: nosniff');
+        http_response_code(200);
+        readfile($path);
+        exit;
     }
 }

@@ -4,7 +4,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { messageRepository } from '@/data/repositories/messageRepository';
 import { useToast } from '@/hooks/useToast';
-import { MessageCircle, Send, Lock } from 'lucide-react';
+import { MessageCircle, Send, Lock, ImagePlus } from 'lucide-react';
+import { compressImage } from '@/utils/compressImage';
 
 export interface ChatModalProps {
   isOpen: boolean;
@@ -40,6 +41,8 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   const [draft, setDraft] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastIdRef = useRef<string | undefined>(undefined);
@@ -136,6 +139,25 @@ export const ChatModal: React.FC<ChatModalProps> = ({
     }
   };
 
+  // إرسال صورة: نصغّرها أول وبعدين نرفعها، والنص المكتوب (لو فيه) ينرسل معها
+  const handleImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !bookingId || isUploading) return;
+
+    setIsUploading(true);
+    try {
+      const image = await compressImage(file);
+      const sent = await messageRepository.sendImage(bookingId, image, draft.trim());
+      appendMessages([sent]);
+      setDraft('');
+    } catch (err: any) {
+      toastError(err.message || 'تعذر رفع الصورة، حاول مرة ثانية');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter يرسل، و Shift+Enter ينزل سطر جديد
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -194,9 +216,27 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                   {m.senderName}
                 </span>
               )}
-              <p className="whitespace-pre-wrap break-words leading-relaxed">
-                {m.body}
-              </p>
+              {m.imageUrl && (
+                <a
+                  href={messageRepository.imageSrc(m.imageUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block mt-0.5 mb-1"
+                >
+                  <img
+                    src={messageRepository.imageSrc(m.imageUrl)}
+                    alt="صورة في المحادثة"
+                    loading="lazy"
+                    onLoad={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                    className="max-h-56 w-auto rounded-xl border border-black/10 bg-white object-contain"
+                  />
+                </a>
+              )}
+              {m.body && (
+                <p className="whitespace-pre-wrap break-words leading-relaxed">
+                  {m.body}
+                </p>
+              )}
               <span
                 className={`block text-[10px] mt-1 ${
                   m.isMine ? 'text-emerald-100' : 'text-charcoal-400'
@@ -214,6 +254,27 @@ export const ChatModal: React.FC<ChatModalProps> = ({
       {/* خانة الكتابة */}
       {canSend ? (
         <div className="mt-3 flex items-end gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleImage}
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={isUploading}
+            title="إرسال صورة"
+            aria-label="إرسال صورة"
+            className="shrink-0 h-11 w-11 flex items-center justify-center rounded-xl border border-[#E3E8E5] bg-white text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+          >
+            {isUploading ? (
+              <span className="w-4 h-4 rounded-full border-2 border-emerald-200 border-t-emerald-700 animate-spin" />
+            ) : (
+              <ImagePlus className="w-5 h-5" />
+            )}
+          </button>
           <textarea
             value={draft}
             onChange={e => setDraft(e.target.value.slice(0, MAX_LENGTH))}

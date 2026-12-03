@@ -31,7 +31,7 @@
 ### للمستفيد (زائر الحرم)
 - تصفح الخدمات والبحث والتصفية حسب التصنيف والسعر والتقييم.
 - حجز خدمة (التاريخ والفترة ونقطة الالتقاء) ومتابعة حالة الحجز أو إلغاؤه.
-- **محادثة خاصة** مع مقدم الخدمة داخل كل حجز لتنسيق الموعد ومكان اللقاء.
+- **محادثة خاصة** مع مقدم الخدمة داخل كل حجز لتنسيق الموعد ومكان اللقاء، مع **إرسال الصور** (مثل إيصال التحويل). الصور ما تنفتح إلا لطرفي الحجز.
 - تقييم الخدمة بعد اكتمالها (من 1 إلى 5 مع تعليق).
 - قائمة المفضلة، وتعديل الملف الشخصي.
 - **الإشعارات:** جرس عليه رقم بعدد الإشعارات الجديدة، وصفحة لكل إشعارات الحجوزات.
@@ -85,7 +85,7 @@
 | المستخدم الحالي / تعديل الملف | `GET /api/auth/me` · `PUT /api/auth/profile` |
 | الخدمات | `GET/POST /api/services` · `GET/PUT/DELETE /api/services/{id}` |
 | الحجوزات | `GET/POST /api/bookings` · `PATCH /api/bookings/{id}/status` |
-| المحادثة | `GET/POST /api/bookings/{id}/messages` |
+| المحادثة | `GET/POST /api/bookings/{id}/messages` · `GET /api/bookings/{id}/messages/{msgId}/image` |
 | المفضلة | `GET/POST /api/favorites` · `DELETE /api/favorites/{serviceId}` |
 | التقييمات | `GET/POST /api/ratings` |
 | الإشعارات | `GET /api/notifications` · `POST /api/notifications/read` |
@@ -100,6 +100,7 @@
 ملف القاعدة الكامل: [`wisal_db.sql`](wisal_db.sql)، ومعه الإضافات اللي انطبقت بعده على قاعدة الخادم:
 - [`backend/database/booking_messages.sql`](backend/database/booking_messages.sql): جدول المحادثة داخل الحجز.
 - [`backend/database/gender_and_auto_ban.sql`](backend/database/gender_and_auto_ban.sql): خانة الجنس لمقدم الخدمة، وسبب إيقاف الحساب، و**Trigger** الحظر التلقائي (`trg_ratings_auto_ban`) اللي يشتغل بعد كل تقييم جديد.
+- [`backend/database/chat_images.sql`](backend/database/chat_images.sql): خانات صور المحادثة.
 - [`backend/database/bank_transfer.sql`](backend/database/bank_transfer.sql): خانات بيانات التحويل البنكي لمقدم الخدمة (اسم البنك، الآيبان، اسم صاحب الحساب).
 
 أهم الجداول: `users` · `providers` · `services` · `bookings` · `booking_messages` · `ratings` · `favorites` · `notifications` · `contact_messages` · `languages` · `meeting_points`.
