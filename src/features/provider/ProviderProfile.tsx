@@ -10,7 +10,26 @@ import { useToast } from '@/hooks/useToast';
 import { SPOKEN_LANGUAGES } from '@/utils/constants';
 import { avatarFor } from '@/utils/avatar';
 import type { Gender } from '@/types';
-import { Award, Phone, Save, ShieldCheck, User } from 'lucide-react';
+import { Award, Landmark, Phone, Save, ShieldCheck, User } from 'lucide-react';
+
+const SAUDI_BANKS = [
+  'البنك الأهلي السعودي',
+  'مصرف الراجحي',
+  'بنك الرياض',
+  'البنك السعودي الأول',
+  'البنك العربي الوطني',
+  'البنك السعودي الفرنسي',
+  'مصرف الإنماء',
+  'بنك البلاد',
+  'بنك الجزيرة',
+  'البنك السعودي للاستثمار',
+  'بنك الخليج الدولي',
+  'أخرى',
+];
+
+/** يرتب الآيبان بمسافات كل 4 خانات عشان يسهل قراءته */
+const formatIban = (v: string) => v.replace(/\s+/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim();
+
 
 export const ProviderProfilePage: React.FC = () => {
   const { user, providerProfile, updateProviderProfile } = useAuth();
@@ -24,6 +43,9 @@ export const ProviderProfilePage: React.FC = () => {
   const [languages, setLanguages] = useState<string[]>(providerProfile?.languages || ['العربية', 'الإنجليزية']);
   const [bio, setBio] = useState(providerProfile?.bio || '');
   const [gender, setGender] = useState<Gender>(providerProfile?.gender || user?.gender || 'unspecified');
+  const [bankName, setBankName] = useState(providerProfile?.bankName || '');
+  const [iban, setIban] = useState(formatIban(providerProfile?.iban || ''));
+  const [accountHolder, setAccountHolder] = useState(providerProfile?.accountHolder || '');
   const [isSaving, setIsSaving] = useState(false);
 
   const toggleLanguage = (lang: string) => {
@@ -42,6 +64,17 @@ export const ProviderProfilePage: React.FC = () => {
       toastError('يرجى ملء الحقول الإلزامية');
       return;
     }
+    const cleanIban = iban.replace(/\s+/g, '').toUpperCase();
+    if (cleanIban) {
+      if (!/^SA[0-9]{22}$/.test(cleanIban)) {
+        toastError('رقم الآيبان غير صحيح، لازم يبدأ بـ SA وبعده 22 رقم');
+        return;
+      }
+      if (!bankName || accountHolder.trim().length < 2) {
+        toastError('يرجى اختيار البنك وكتابة اسم صاحب الحساب');
+        return;
+      }
+    }
 
     setIsSaving(true);
     try {
@@ -54,6 +87,9 @@ export const ProviderProfilePage: React.FC = () => {
         languages,
         bio: bio.trim(),
         gender,
+        bankName: cleanIban ? bankName : '',
+        iban: cleanIban,
+        accountHolder: cleanIban ? accountHolder.trim() : '',
       });
       success('تم تحديث الملف المهني بنجاح!');
     } catch (err: any) {
@@ -192,6 +228,45 @@ export const ProviderProfilePage: React.FC = () => {
                 className="w-full rounded-xl border border-[#D0DBD5] bg-white p-3 text-sm text-charcoal-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                 value={bio}
                 onChange={e => setBio(e.target.value)}
+              />
+            </div>
+
+            {/* بيانات التحويل البنكي */}
+            <div className="rounded-2xl border border-gold-200 bg-gold-50/40 p-4 sm:p-5 space-y-4 text-right">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-emerald-700 text-gold-300 flex items-center justify-center">
+                  <Landmark className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-charcoal-900">بيانات التحويل البنكي</h3>
+                  <p className="text-xs text-charcoal-500 mt-0.5 leading-relaxed">
+                    تظهر للمستفيد بعد ما تأكد حجزه فقط، عشان يحوّل لك المبلغ. لا تكتب رقم البطاقة أو أي رمز سري، الآيبان يكفي.
+                  </p>
+                </div>
+              </div>
+
+              <Select label="البنك" value={bankName} onChange={e => setBankName(e.target.value)}>
+                <option value="">اختر البنك</option>
+                {SAUDI_BANKS.map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </Select>
+
+              <Input
+                label="اسم صاحب الحساب (كما في البنك)"
+                value={accountHolder}
+                onChange={e => setAccountHolder(e.target.value)}
+                placeholder="مثال: ريان خالد الشريف"
+              />
+
+              <Input
+                label="رقم الآيبان (IBAN)"
+                value={iban}
+                onChange={e => setIban(formatIban(e.target.value).slice(0, 29))}
+                placeholder="SA00 0000 0000 0000 0000 0000"
+                dir="ltr"
+                className="font-mono tracking-wide text-left"
+                helperText="يبدأ بـ SA وبعده 22 رقم. اتركه فاضي إذا ما تبي تعرض بيانات التحويل."
               />
             </div>
 

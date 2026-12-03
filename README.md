@@ -41,6 +41,7 @@
 - إضافة الخدمات وتعديلها وحذفها.
 - قبول الحجوزات وتأكيدها وتسجيل إتمامها أو الاعتذار عنها.
 - المحادثة مع المستفيد داخل الحجز، وتعديل الملف المهني.
+- **بيانات التحويل البنكي:** يضيف مقدم الخدمة اسم البنك والآيبان في ملفه، وتظهر للمستفيد بعد تأكيد الحجز فقط.
 - إشعارات بطلبات الحجز الجديدة والتقييمات، وصفحة **الدعم الفني** و**الأسئلة الشائعة** في القائمة.
 - **الحظر التلقائي:** إذا صار عند مقدم الخدمة تقييمين أو أكثر ومتوسطها أقل من 2، يتوقف حسابه وتختفي خدماته تلقائياً.
 
@@ -99,6 +100,7 @@
 ملف القاعدة الكامل: [`wisal_db.sql`](wisal_db.sql)، ومعه الإضافات اللي انطبقت بعده على قاعدة الخادم:
 - [`backend/database/booking_messages.sql`](backend/database/booking_messages.sql): جدول المحادثة داخل الحجز.
 - [`backend/database/gender_and_auto_ban.sql`](backend/database/gender_and_auto_ban.sql): خانة الجنس لمقدم الخدمة، وسبب إيقاف الحساب، و**Trigger** الحظر التلقائي (`trg_ratings_auto_ban`) اللي يشتغل بعد كل تقييم جديد.
+- [`backend/database/bank_transfer.sql`](backend/database/bank_transfer.sql): خانات بيانات التحويل البنكي لمقدم الخدمة (اسم البنك، الآيبان، اسم صاحب الحساب).
 
 أهم الجداول: `users` · `providers` · `services` · `bookings` · `booking_messages` · `ratings` · `favorites` · `notifications` · `contact_messages` · `languages` · `meeting_points`.
 

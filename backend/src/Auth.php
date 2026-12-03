@@ -122,7 +122,7 @@ final class Auth
                     bp.age AS b_age, bp.nationality AS b_nationality, bp.gender AS b_gender,
                     p.id AS provider_id, p.age AS p_age, p.nationality AS p_nationality, p.service_type,
                     p.experience_years, p.languages, p.bio, p.is_verified, p.verification_status,
-                    p.average_rating, p.ratings_count
+                    p.average_rating, p.ratings_count, p.bank_name, p.iban, p.account_holder
              FROM users u
              LEFT JOIN languages l ON l.id = u.preferred_language_id
              LEFT JOIN beneficiary_profiles bp ON bp.user_id = u.id
@@ -166,6 +166,9 @@ final class Auth
                 'verificationStatus' => $row['verification_status'],
                 'rating' => (float)$row['average_rating'],
                 'reviewsCount' => (int)$row['ratings_count'],
+                'bankName' => $row['bank_name'] ?? '',
+                'iban' => $row['iban'] ?? '',
+                'accountHolder' => $row['account_holder'] ?? '',
                 'avatar' => $row['avatar_url'] ?? '',
                 'gender' => self::genderFromAvatar($row['avatar_url']),
             ];
@@ -259,6 +262,17 @@ final class Auth
     }
 
     /** تعديل الملف الشخصي للمستخدم الحالي: PUT /api/auth/profile */
+    /** بيانات التحويل البنكي لمقدم الخدمة (اختيارية): اسم البنك، الآيبان، اسم صاحب الحساب */
+    private static function bankInfo(array $data): array
+    {
+        $iban = strtoupper(preg_replace('/\s+/', '', (string)($data['iban'] ?? '')));
+        if ($iban === '') return [null, null, null];
+        if (!preg_match('/^SA[0-9]{22}$/', $iban)) self::invalid('رقم الآيبان غير صحيح، لازم يبدأ بـ SA وبعده 22 رقم');
+        $bank = self::field($data, 'bankName', 2, 100);
+        $holder = self::field($data, 'accountHolder', 2, 150);
+        return [$bank, $iban, $holder];
+    }
+
     public static function updateProfile(): never
     {
         $me = Util::requireUser();
@@ -291,6 +305,11 @@ final class Auth
                 $db->prepare('UPDATE providers SET age = ?, nationality = COALESCE(?, nationality), service_type = ?, experience_years = ?, languages = ?, bio = ? WHERE user_id = ?')
                     ->execute([$age, $nationality, $serviceType, $experience, implode(',', $langs), $bio, $id]);
                 if ($me['provider_id'] !== null) self::saveProviderLanguages($db, (int)$me['provider_id'], $langs);
+                if (array_key_exists('iban', $data)) {
+                    [$bankName, $iban, $holder] = self::bankInfo($data);
+                    $db->prepare('UPDATE providers SET bank_name = ?, iban = ?, account_holder = ? WHERE user_id = ?')
+                        ->execute([$bankName, $iban, $holder, $id]);
+                }
             } else {
                 $age = Util::optInt($data, 'age', 1, 120);
                 $db->prepare('INSERT INTO beneficiary_profiles (user_id, age, nationality, gender) VALUES (?, ?, ?, COALESCE(?, \'unspecified\'))

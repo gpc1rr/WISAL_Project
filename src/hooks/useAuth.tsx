@@ -204,9 +204,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         bio: merged.bio,
         nationality: user?.nationality,
         gender: merged.gender ?? user?.gender,
+        bankName: merged.bankName ?? '',
+        iban: merged.iban ?? '',
+        accountHolder: merged.accountHolder ?? '',
       });
       if (session.user) setUser(prev => ({ ...(prev as User), ...session.user, id: String(session.user.id) }));
-      const updated = { ...(mapProvider(session.provider) || {}), ...merged } as ProviderProfile;
+      const updated = { ...merged, ...(mapProvider(session.provider) || {}) } as ProviderProfile;
       setProviderProfile(updated);
       return updated;
     }

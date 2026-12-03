@@ -24,7 +24,7 @@ final class Bookings
                 b.provider_name_snapshot, b.provider_phone_snapshot, b.service_name_snapshot,
                 b.total_price, b.currency, b.notes, b.status, b.cancellation_reason, b.created_at,
                 s.service_name, s.price,
-                p.id AS provider_id,
+                p.id AS provider_id, p.bank_name, p.iban, p.account_holder,
                 pu.id AS provider_user_id, pu.name AS provider_name, pu.phone AS provider_phone,
                 bu.name AS beneficiary_name, bu.phone AS beneficiary_phone,
                 EXISTS(SELECT 1 FROM ratings r WHERE r.booking_id = b.id) AS rated
@@ -61,6 +61,10 @@ final class Bookings
             'cancellationReason' => $row['cancellation_reason'],
             'createdAt' => $row['created_at'],
             'rated' => (bool)$row['rated'],
+            // بيانات التحويل تظهر بعد ما يتأكد الحجز فقط
+            'providerPayment' => in_array($row['status'], ['confirmed', 'completed'], true) && !empty($row['iban'])
+                ? ['bankName' => $row['bank_name'], 'iban' => $row['iban'], 'accountHolder' => $row['account_holder']]
+                : null,
         ];
     }
 

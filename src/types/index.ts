@@ -40,6 +40,10 @@ export interface ProviderProfile {
   isVerified: boolean;
   avatar: string;
   gender?: Gender;
+  // بيانات التحويل البنكي (اختيارية)
+  bankName?: string;
+  iban?: string;
+  accountHolder?: string;
 }
 
 export interface Service {
@@ -90,6 +94,14 @@ export interface Booking {
   status: BookingStatus;
   createdAt: string;
   rated?: boolean;
+  // تظهر للمستفيد بعد تأكيد الحجز فقط
+  providerPayment?: ProviderPayment | null;
+}
+
+export interface ProviderPayment {
+  bankName: string;
+  iban: string;
+  accountHolder: string;
 }
 
 export interface ChatMessage {
