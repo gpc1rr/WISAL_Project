@@ -1,6 +1,34 @@
 # منصة وِصَـــال (WISAL) — ربطك بخدمات الحرم المكي الشريف
 
+### WISAL — Connecting visitors with support services at the Grand Mosque in Makkah
+
 > مشروع تخرج جامعي: منصة رقمية (موقع + تطبيق جوال) تربط قاصدي المسجد الحرام من معتمرين وزوار بمقدمي خدمات مساندة مؤهلين من أبناء مكة المكرمة.
+
+**[English](#english) · [العربية](#arabic)**
+
+<a name="english"></a>
+## 🇬🇧 English
+
+**WISAL** is a graduation project: a digital platform (website + mobile app) that connects visitors of the Grand Mosque in Makkah (pilgrims and Umrah performers) with qualified support-service providers from Makkah.
+
+**Live:** [🌐 Website](https://wisal-project-weld.vercel.app) · [📱 App (web version)](https://wesal-app.alwaysdata.net/app/) · [⚙️ API](https://wesal-app.alwaysdata.net)
+
+**Services:** guidance through Tawaf and Sa'i, elderly assistance (wheelchairs), translation (English, Urdu, Turkish and more), mobility help, and family / special-needs support.
+
+**Features**
+- **Visitors:** browse and filter services, book (date, time slot, meeting point), track or cancel bookings, private in-booking chat with image sharing, ratings, favorites, notifications
+- **Service providers:** bookings dashboard, manage services, accept / confirm / complete bookings, bank-transfer details shown only after confirmation, notifications
+- **Platform:** automatic suspension of providers whose average rating falls below 2, Arabic/English toggle, role-based menus and protected pages, contact form saved to the database, full RTL responsive UI
+- **One backend for both:** the website and the app share the same PHP REST API and MariaDB database (sessions + CSRF protection, hashed passwords)
+
+**Tech:** React 18 + TypeScript + Vite + Tailwind CSS (Vercel) · PHP 8 REST API (alwaysdata) · MariaDB · Flutter
+
+**Team:** six students; Raghad Bandar Kamili handled the database, connecting the website and app to the API, hosting, and the in-booking chat.
+
+---
+
+<a name="arabic"></a>
+## 🇸🇦 العربية
 
 ## 🔗 الروابط
 
